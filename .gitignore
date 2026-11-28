@@ -1,0 +1,24 @@
+# Environment variables and secrets
+.env
+.env.*
+!.env.example
+
+# Build files
+build/
+*.o
+*.out
+sis
+
+# CMake files
+CMakeFiles/
+CMakeCache.txt
+cmake_install.cmake
+
+# Log files
+*.log
+logs/
+
+# IDE and OS files
+.vscode/
+.idea/
+.DS_Store
