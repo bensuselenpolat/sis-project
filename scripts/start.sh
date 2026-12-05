@@ -44,7 +44,7 @@ fi
 echo "Waiting for PostgreSQL..."
 
 for ((attempt=1; attempt<=30; attempt++)); do
-    if docker exec "$DB_CONTAINER" pg_isready -U sis_user -d sis_db >/dev/null 2>&1; then
+    if docker exec "$DB_CONTAINER" sh -c 'pg_isready -U "$POSTGRES_USER" -d "$POSTGRES_DB"' >/dev/null 2>&1; then
         echo "PostgreSQL is ready."
         exit 0
     fi
