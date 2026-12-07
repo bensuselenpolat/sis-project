@@ -12,6 +12,40 @@ DB_IMAGE="postgres:latest"
 APP_CONTAINER="sis-app"
 APP_IMAGE="sis-project-app:latest"
 
+NETWORK_CREATED=false
+DB_CREATED=false
+APP_CREATED=false
+
+# Cleanup on failure
+cleanup() {
+    local exit_code=$?
+
+    if [[ "$exit_code" -ne 0 ]]; then
+        echo "Error: System startup failed." >&2
+        echo "Cleaning up new resources..." >&2
+
+        if [[ "$APP_CREATED" == true ]]; then
+            docker rm -f "$APP_CONTAINER" >/dev/null 2>&1 || true
+        fi
+
+        if [[ "$DB_CREATED" == true ]]; then
+            docker rm -f "$DB_CONTAINER" >/dev/null 2>&1 || true
+        fi
+
+        if [[ "$NETWORK_CREATED" == true ]]; then
+            docker network rm "$NETWORK_NAME" >/dev/null 2>&1 || true
+        fi
+
+        echo "Database volume preserved."
+    fi
+
+    return "$exit_code"
+}
+
+trap cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+
 echo "Starting Student Information System..."
 
 # Check Docker access
@@ -28,6 +62,7 @@ fi
 
 # Create Docker network if it does not exist
 if ! docker network inspect "$NETWORK_NAME" >/dev/null 2>&1; then
+    NETWORK_CREATED=true
     docker network create --driver bridge "$NETWORK_NAME"
 fi
 
@@ -40,6 +75,8 @@ fi
 if docker container inspect "$DB_CONTAINER" >/dev/null 2>&1; then
     docker start "$DB_CONTAINER" >/dev/null
 else
+    DB_CREATED=true
+
     docker run -d \
         --name "$DB_CONTAINER" \
         --network "$NETWORK_NAME" \
@@ -80,6 +117,8 @@ fi
 
 # Start application container
 echo "Starting application container..."
+
+APP_CREATED=true
 
 docker run -d \
     --name "$APP_CONTAINER" \
