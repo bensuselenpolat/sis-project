@@ -9,8 +9,16 @@ NETWORK_NAME="sis-network"
 VOLUME_NAME="sis-pgdata"
 DB_CONTAINER="sis-postgres"
 DB_IMAGE="postgres:latest"
+APP_CONTAINER="sis-app"
+APP_IMAGE="sis-project-app:latest"
 
 echo "Starting Student Information System..."
+
+# Check Docker access
+if ! docker info >/dev/null 2>&1; then
+    echo "Error: Docker is not available." >&2
+    exit 1
+fi
 
 # Check environment file
 if [[ ! -f "$ENV_FILE" ]]; then
@@ -43,16 +51,46 @@ fi
 # Wait for PostgreSQL to be ready
 echo "Waiting for PostgreSQL..."
 
+DB_READY=false
+
 for ((attempt=1; attempt<=30; attempt++)); do
-    if docker exec "$DB_CONTAINER" sh -c 'pg_isready -U "$POSTGRES_USER" -d "$POSTGRES_DB"' >/dev/null 2>&1; then
+    if docker exec "$DB_CONTAINER" sh -c 'pg_isready -h localhost -U "$POSTGRES_USER" -d "$POSTGRES_DB"' >/dev/null 2>&1; then
         echo "PostgreSQL is ready."
-        exit 0
+        DB_READY=true
+        break
     fi
 
     sleep 2
 done
 
-echo "Error: PostgreSQL did not become ready." >&2
-exit 1
+if [[ "$DB_READY" != true ]]; then
+    echo "Error: PostgreSQL did not become ready." >&2
+    exit 1
+fi
 
-# TODO: Build and run the application container.
+# Build application image
+echo "Building application image..."
+docker build -t "$APP_IMAGE" "$PROJECT_DIR"
+
+# Remove old application container
+if docker container inspect "$APP_CONTAINER" >/dev/null 2>&1; then
+    docker stop "$APP_CONTAINER" >/dev/null
+    docker rm "$APP_CONTAINER" >/dev/null
+fi
+
+# Start application container
+echo "Starting application container..."
+
+docker run -d \
+    --name "$APP_CONTAINER" \
+    --network "$NETWORK_NAME" \
+    --env-file "$ENV_FILE" \
+    -e DB_HOST="$DB_CONTAINER" \
+    -e DB_PORT=5432 \
+    --entrypoint sleep \
+    "$APP_IMAGE" infinity
+
+# Run application
+docker exec "$APP_CONTAINER" /app/build/sis
+
+echo "Student Information System started successfully."
