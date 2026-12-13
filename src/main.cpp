@@ -4,6 +4,14 @@
 #include <stdexcept>
 #include <pqxx/pqxx>
 
+struct Student {
+    std::string id;
+    std::string name;
+    std::string surname;
+    std::string department;
+    std::string email;
+};
+
 std::string getEnv(const char* name) {
     const char* value = std::getenv(name);
 
@@ -29,7 +37,43 @@ std::string escapeConnValue(const std::string& value) {
     return result + "'";
 }
 
-int main() {
+void initializeSchema(pqxx::connection& connection) {
+    pqxx::work transaction(connection);
+
+    transaction.exec(R"(
+        CREATE TABLE IF NOT EXISTS students (
+            id VARCHAR(20) PRIMARY KEY,
+            name VARCHAR(100) NOT NULL,
+            surname VARCHAR(100) NOT NULL,
+            department VARCHAR(150) NOT NULL,
+            email VARCHAR(255) NOT NULL
+        );
+    )");
+
+    transaction.commit();
+}
+
+void addStudent(pqxx::connection& connection,
+                const Student& student) {
+    pqxx::work transaction(connection);
+
+    transaction.exec_params(
+        "INSERT INTO students "
+        "(id, name, surname, department, email) "
+        "VALUES ($1, $2, $3, $4, $5)",
+        student.id,
+        student.name,
+        student.surname,
+        student.department,
+        student.email
+    );
+
+    transaction.commit();
+
+    std::cout << "Student added successfully." << std::endl;
+}
+
+int main(int argc, char* argv[]) {
     std::cout << "Student Information System" << std::endl;
 
     try {
@@ -49,23 +93,47 @@ int main() {
 
         std::cout << "Database connected successfully." << std::endl;
 
-        pqxx::work transaction(connection);
+        initializeSchema(connection);
 
-        transaction.exec(R"(
-            CREATE TABLE IF NOT EXISTS students (
-                id VARCHAR(20) PRIMARY KEY,
-                name VARCHAR(100) NOT NULL,
-                surname VARCHAR(100) NOT NULL,
-                department VARCHAR(150) NOT NULL,
-                email VARCHAR(255) NOT NULL
-            );
-        )");
+        if (argc == 1) {
+            std::cout << "Database schema initialized successfully."
+                      << std::endl;
+            return 0;
+        }
 
-        transaction.commit();
+        std::string command = argv[1];
 
-        std::cout << "Database schema initialized successfully." << std::endl;
+        if (command == "add") {
+            if (argc != 12 ||
+                std::string(argv[2]) != "--id" ||
+                std::string(argv[4]) != "--name" ||
+                std::string(argv[6]) != "--surname" ||
+                std::string(argv[8]) != "--dept" ||
+                std::string(argv[10]) != "--email") {
+                throw std::runtime_error(
+                    "Usage: sis add --id ID --name NAME "
+                    "--surname SURNAME --dept DEPARTMENT --email EMAIL"
+                );
+            }
+
+            Student student{
+                argv[3],
+                argv[5],
+                argv[7],
+                argv[9],
+                argv[11]
+            };
+
+            addStudent(connection, student);
+        } else {
+            throw std::runtime_error("Unknown command: " + command);
+        }
 
         return 0;
+
+    } catch (const pqxx::unique_violation&) {
+        std::cerr << "Error: Student ID already exists." << std::endl;
+        return 1;
 
     } catch (const std::exception& e) {
         std::cerr << "Error: " << e.what() << std::endl;
