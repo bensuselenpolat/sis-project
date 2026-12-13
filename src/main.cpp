@@ -112,6 +112,31 @@ void listStudents(pqxx::connection& connection) {
               << std::endl;
 }
 
+void updateStudent(pqxx::connection& connection,
+                   const Student& student) {
+    pqxx::work transaction(connection);
+
+    pqxx::result result = transaction.exec_params(
+        "UPDATE students "
+        "SET name = $2, surname = $3, "
+        "department = $4, email = $5 "
+        "WHERE id = $1",
+        student.id,
+        student.name,
+        student.surname,
+        student.department,
+        student.email
+    );
+
+    if (result.affected_rows() == 0) {
+        throw std::runtime_error("Student ID not found.");
+    }
+
+    transaction.commit();
+
+    std::cout << "Student updated successfully." << std::endl;
+}
+
 int main(int argc, char* argv[]) {
     std::cout << "Student Information System" << std::endl;
 
@@ -142,7 +167,7 @@ int main(int argc, char* argv[]) {
 
         std::string command = argv[1];
 
-        if (command == "add") {
+        if (command == "add" || command == "update") {
             if (argc != 12 ||
                 std::string(argv[2]) != "--id" ||
                 std::string(argv[4]) != "--name" ||
@@ -150,7 +175,8 @@ int main(int argc, char* argv[]) {
                 std::string(argv[8]) != "--dept" ||
                 std::string(argv[10]) != "--email") {
                 throw std::runtime_error(
-                    "Usage: sis add --id ID --name NAME "
+                    "Usage: sis " + command +
+                    " --id ID --name NAME "
                     "--surname SURNAME --dept DEPARTMENT --email EMAIL"
                 );
             }
@@ -163,7 +189,11 @@ int main(int argc, char* argv[]) {
                 argv[11]
             };
 
-            addStudent(connection, student);
+            if (command == "add") {
+                addStudent(connection, student);
+            } else {
+                updateStudent(connection, student);
+            }
 
         } else if (command == "list") {
             if (argc != 2) {
