@@ -1,8 +1,58 @@
 #include <iostream>
+#include <cstdlib>
+#include <string>
+#include <stdexcept>
+#include <pqxx/pqxx>
+
+std::string getEnv(const char* name) {
+    const char* value = std::getenv(name);
+
+    if (value == nullptr || *value == '\0') {
+        throw std::runtime_error(
+            std::string("Missing environment variable: ") + name
+        );
+    }
+
+    return std::string(value);
+}
+
+std::string escapeConnValue(const std::string& value) {
+    std::string result = "'";
+
+    for (char c : value) {
+        if (c == '\'' || c == '\\') {
+            result += '\\';
+        }
+        result += c;
+    }
+
+    return result + "'";
+}
 
 int main() {
     std::cout << "Student Information System" << std::endl;
-    std::cout << "Application initialized successfully." << std::endl;
 
-    return 0;
+    try {
+        std::string connInfo =
+            "host=" + escapeConnValue(getEnv("DB_HOST")) +
+            " port=" + escapeConnValue(getEnv("DB_PORT")) +
+            " dbname=" + escapeConnValue(getEnv("POSTGRES_DB")) +
+            " user=" + escapeConnValue(getEnv("POSTGRES_USER")) +
+            " password=" + escapeConnValue(getEnv("POSTGRES_PASSWORD")) +
+            " connect_timeout=5";
+
+        pqxx::connection connection(connInfo.c_str());
+
+        if (!connection.is_open()) {
+            throw std::runtime_error("Database connection is not open.");
+        }
+
+        std::cout << "Database connected successfully." << std::endl;
+
+        return 0;
+
+    } catch (const std::exception& e) {
+        std::cerr << "Error: " << e.what() << std::endl;
+        return 1;
+    }
 }
