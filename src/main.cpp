@@ -49,6 +49,22 @@ int main() {
 
         std::cout << "Database connected successfully." << std::endl;
 
+        pqxx::work transaction(connection);
+
+        transaction.exec(R"(
+            CREATE TABLE IF NOT EXISTS students (
+                id VARCHAR(20) PRIMARY KEY,
+                name VARCHAR(100) NOT NULL,
+                surname VARCHAR(100) NOT NULL,
+                department VARCHAR(150) NOT NULL,
+                email VARCHAR(255) NOT NULL
+            );
+        )");
+
+        transaction.commit();
+
+        std::cout << "Database schema initialized successfully." << std::endl;
+
         return 0;
 
     } catch (const std::exception& e) {
