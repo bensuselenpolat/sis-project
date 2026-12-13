@@ -2,6 +2,7 @@
 #include <cstdlib>
 #include <string>
 #include <stdexcept>
+#include <iomanip>
 #include <pqxx/pqxx>
 
 struct Student {
@@ -73,6 +74,44 @@ void addStudent(pqxx::connection& connection,
     std::cout << "Student added successfully." << std::endl;
 }
 
+void listStudents(pqxx::connection& connection) {
+    pqxx::read_transaction transaction(connection);
+
+    pqxx::result result = transaction.exec(
+        "SELECT id, name, surname, department, email "
+        "FROM students ORDER BY id"
+    );
+
+    if (result.empty()) {
+        std::cout << "No student records found." << std::endl;
+        return;
+    }
+
+    std::cout << std::left
+              << std::setw(22) << "ID"
+              << std::setw(20) << "Name"
+              << std::setw(20) << "Surname"
+              << std::setw(25) << "Department"
+              << "Email" << std::endl;
+
+    std::cout << std::string(110, '-') << std::endl;
+
+    for (const auto& row : result) {
+        std::cout << std::left
+                  << std::setw(22) << row["id"].as<std::string>()
+                  << std::setw(20) << row["name"].as<std::string>()
+                  << std::setw(20) << row["surname"].as<std::string>()
+                  << std::setw(25) << row["department"].as<std::string>()
+                  << row["email"].as<std::string>()
+                  << std::endl;
+    }
+
+    transaction.commit();
+
+    std::cout << "\nTotal students: " << result.size()
+              << std::endl;
+}
+
 int main(int argc, char* argv[]) {
     std::cout << "Student Information System" << std::endl;
 
@@ -125,6 +164,14 @@ int main(int argc, char* argv[]) {
             };
 
             addStudent(connection, student);
+
+        } else if (command == "list") {
+            if (argc != 2) {
+                throw std::runtime_error("Usage: sis list");
+            }
+
+            listStudents(connection);
+
         } else {
             throw std::runtime_error("Unknown command: " + command);
         }
