@@ -137,6 +137,24 @@ void updateStudent(pqxx::connection& connection,
     std::cout << "Student updated successfully." << std::endl;
 }
 
+void deleteStudent(pqxx::connection& connection,
+                   const std::string& id) {
+    pqxx::work transaction(connection);
+
+    pqxx::result result = transaction.exec_params(
+        "DELETE FROM students WHERE id = $1",
+        id
+    );
+
+    if (result.affected_rows() == 0) {
+        throw std::runtime_error("Student ID not found.");
+    }
+
+    transaction.commit();
+
+    std::cout << "Student deleted successfully." << std::endl;
+}
+
 int main(int argc, char* argv[]) {
     std::cout << "Student Information System" << std::endl;
 
@@ -201,6 +219,16 @@ int main(int argc, char* argv[]) {
             }
 
             listStudents(connection);
+
+        } else if (command == "delete") {
+            if (argc != 4 ||
+                std::string(argv[2]) != "--id") {
+                throw std::runtime_error(
+                    "Usage: sis delete --id ID"
+                );
+            }
+
+            deleteStudent(connection, argv[3]);
 
         } else {
             throw std::runtime_error("Unknown command: " + command);
