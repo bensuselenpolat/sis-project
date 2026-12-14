@@ -3,7 +3,11 @@
 #include <string>
 #include <stdexcept>
 #include <iomanip>
+#include <map>
 #include <pqxx/pqxx>
+
+#include "validation.hpp"
+#include "logger.hpp"
 
 struct Student {
     std::string id;
@@ -18,8 +22,7 @@ std::string getEnv(const char* name) {
 
     if (value == nullptr || *value == '\0') {
         throw std::runtime_error(
-            std::string("Missing environment variable: ") + name
-        );
+            std::string("Missing environment variable: ") + name);
     }
 
     return std::string(value);
@@ -54,6 +57,49 @@ void initializeSchema(pqxx::connection& connection) {
     transaction.commit();
 }
 
+Student parseStudent(int argc, char* argv[]) {
+    if (argc != 12) {
+        throw std::invalid_argument(
+            "Required options: --id --name --surname --dept --email");
+    }
+
+    std::map<std::string, std::string> options;
+
+    for (int i = 2; i < argc; i += 2) {
+        std::string key = argv[i];
+
+        if (key != "--id" && key != "--name" &&
+            key != "--surname" && key != "--dept" &&
+            key != "--email") {
+            throw std::invalid_argument("Unknown student option.");
+        }
+
+        if (options.count(key)) {
+            throw std::invalid_argument("Duplicate command-line option.");
+        }
+
+        options[key] = argv[i + 1];
+    }
+
+    Student student{
+        options.at("--id"),
+        options.at("--name"),
+        options.at("--surname"),
+        options.at("--dept"),
+        options.at("--email")
+    };
+
+    validation::validateStudent(
+        student.id,
+        student.name,
+        student.surname,
+        student.department,
+        student.email
+    );
+
+    return student;
+}
+
 void addStudent(pqxx::connection& connection,
                 const Student& student) {
     pqxx::work transaction(connection);
@@ -71,6 +117,7 @@ void addStudent(pqxx::connection& connection,
 
     transaction.commit();
 
+    logger::info("Student creation committed.");
     std::cout << "Student added successfully." << std::endl;
 }
 
@@ -82,7 +129,10 @@ void listStudents(pqxx::connection& connection) {
         "FROM students ORDER BY id"
     );
 
+    transaction.commit();
+
     if (result.empty()) {
+        logger::info("Student list is empty.");
         std::cout << "No student records found." << std::endl;
         return;
     }
@@ -106,10 +156,10 @@ void listStudents(pqxx::connection& connection) {
                   << std::endl;
     }
 
-    transaction.commit();
-
     std::cout << "\nTotal students: " << result.size()
               << std::endl;
+
+    logger::info("Student listing completed.");
 }
 
 void updateStudent(pqxx::connection& connection,
@@ -129,11 +179,13 @@ void updateStudent(pqxx::connection& connection,
     );
 
     if (result.affected_rows() == 0) {
+        transaction.abort();
         throw std::runtime_error("Student ID not found.");
     }
 
     transaction.commit();
 
+    logger::info("Student update committed.");
     std::cout << "Student updated successfully." << std::endl;
 }
 
@@ -142,16 +194,16 @@ void deleteStudent(pqxx::connection& connection,
     pqxx::work transaction(connection);
 
     pqxx::result result = transaction.exec_params(
-        "DELETE FROM students WHERE id = $1",
-        id
-    );
+        "DELETE FROM students WHERE id = $1", id);
 
     if (result.affected_rows() == 0) {
+        transaction.abort();
         throw std::runtime_error("Student ID not found.");
     }
 
     transaction.commit();
 
+    logger::info("Student deletion committed.");
     std::cout << "Student deleted successfully." << std::endl;
 }
 
@@ -173,11 +225,13 @@ int main(int argc, char* argv[]) {
             throw std::runtime_error("Database connection is not open.");
         }
 
+        logger::info("Database connection established.");
         std::cout << "Database connected successfully." << std::endl;
 
         initializeSchema(connection);
 
         if (argc == 1) {
+            logger::info("Database schema initialized.");
             std::cout << "Database schema initialized successfully."
                       << std::endl;
             return 0;
@@ -186,26 +240,7 @@ int main(int argc, char* argv[]) {
         std::string command = argv[1];
 
         if (command == "add" || command == "update") {
-            if (argc != 12 ||
-                std::string(argv[2]) != "--id" ||
-                std::string(argv[4]) != "--name" ||
-                std::string(argv[6]) != "--surname" ||
-                std::string(argv[8]) != "--dept" ||
-                std::string(argv[10]) != "--email") {
-                throw std::runtime_error(
-                    "Usage: sis " + command +
-                    " --id ID --name NAME "
-                    "--surname SURNAME --dept DEPARTMENT --email EMAIL"
-                );
-            }
-
-            Student student{
-                argv[3],
-                argv[5],
-                argv[7],
-                argv[9],
-                argv[11]
-            };
+            Student student = parseStudent(argc, argv);
 
             if (command == "add") {
                 addStudent(connection, student);
@@ -215,33 +250,47 @@ int main(int argc, char* argv[]) {
 
         } else if (command == "list") {
             if (argc != 2) {
-                throw std::runtime_error("Usage: sis list");
+                throw std::invalid_argument("Usage: sis list");
             }
 
             listStudents(connection);
 
         } else if (command == "delete") {
-            if (argc != 4 ||
-                std::string(argv[2]) != "--id") {
-                throw std::runtime_error(
-                    "Usage: sis delete --id ID"
-                );
+            if (argc != 4 || std::string(argv[2]) != "--id") {
+                throw std::invalid_argument("Usage: sis delete --id ID");
             }
 
+            validation::validateId(argv[3]);
             deleteStudent(connection, argv[3]);
 
         } else {
-            throw std::runtime_error("Unknown command: " + command);
+            throw std::invalid_argument("Unknown command.");
         }
 
         return 0;
 
     } catch (const pqxx::unique_violation&) {
+        logger::error("Duplicate student ID; transaction failed.");
         std::cerr << "Error: Student ID already exists." << std::endl;
-        return 1;
+
+    } catch (const std::invalid_argument& e) {
+        logger::error(e.what());
+        std::cerr << "Error: " << e.what() << std::endl;
+
+    } catch (const pqxx::broken_connection&) {
+        logger::error("Database connection failed.");
+        std::cerr << "Error: Database connection failed. "
+                  << "Check database availability and credentials."
+                  << std::endl;
+
+    } catch (const pqxx::sql_error&) {
+        logger::error("Database operation failed.");
+        std::cerr << "Error: Database operation failed." << std::endl;
 
     } catch (const std::exception& e) {
+        logger::error("Application operation failed.");
         std::cerr << "Error: " << e.what() << std::endl;
-        return 1;
     }
+
+    return 1;
 }
