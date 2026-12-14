@@ -10,4 +10,5 @@ pkg_check_modules(PQXX REQUIRED IMPORTED_TARGET libpqxx)
 
 add_executable(sis src/main.cpp)
 
+target_include_directories(sis PRIVATE include)
 target_link_libraries(sis PRIVATE PkgConfig::PQXX)
