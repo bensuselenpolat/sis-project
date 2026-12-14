@@ -12,3 +12,20 @@ add_executable(sis src/main.cpp)
 
 target_include_directories(sis PRIVATE include)
 target_link_libraries(sis PRIVATE PkgConfig::PQXX)
+
+enable_testing()
+
+add_executable(test_validation tests/test_validation.cpp)
+target_include_directories(test_validation PRIVATE include)
+
+foreach(test_number RANGE 1 10)
+    add_test(
+        NAME ValidationTest_${test_number}
+        COMMAND test_validation ${test_number}
+    )
+endforeach()
+
+add_test(
+    NAME IntegrationTests
+    COMMAND bash ${CMAKE_SOURCE_DIR}/tests/test_integration.sh
+)

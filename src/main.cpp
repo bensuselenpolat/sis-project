@@ -163,28 +163,60 @@ void listStudents(pqxx::connection& connection) {
 }
 
 void updateStudent(pqxx::connection& connection,
-                   const Student& student) {
+                   const std::map<std::string, std::string>& options) {
+    const std::string& id = options.at("--id");
+    validation::validateId(id);
+
+    if (options.size() < 2) {
+        throw std::invalid_argument("Provide at least one field to update.");
+    }
+
+    auto validateOptional = [&](const std::string& key,
+                                const std::string& field,
+                                std::size_t limit) {
+        auto it = options.find(key);
+        if (it != options.end()) {
+            validation::validateField(it->second, field, limit);
+        }
+    };
+
+    validateOptional("--name", "Name", 100);
+    validateOptional("--surname", "Surname", 100);
+    validateOptional("--dept", "Department", 150);
+
+    auto email = options.find("--email");
+    if (email != options.end()) {
+        validation::validateEmail(email->second);
+    }
+
     pqxx::work transaction(connection);
+    pqxx::result rows = transaction.exec_params(
+        "SELECT name, surname, department, email "
+        "FROM students WHERE id = $1 FOR UPDATE", id);
 
-    pqxx::result result = transaction.exec_params(
-        "UPDATE students "
-        "SET name = $2, surname = $3, "
-        "department = $4, email = $5 "
-        "WHERE id = $1",
-        student.id,
-        student.name,
-        student.surname,
-        student.department,
-        student.email
-    );
-
-    if (result.affected_rows() == 0) {
-        transaction.abort();
+    if (rows.empty()) {
         throw std::runtime_error("Student ID not found.");
     }
 
-    transaction.commit();
+    const auto& row = rows[0];
+    auto value = [&](const std::string& key, int column) {
+        auto it = options.find(key);
+        return it != options.end()
+            ? it->second
+            : std::string(row[column].c_str());
+    };
 
+    transaction.exec_params(
+        "UPDATE students SET name=$2, surname=$3, "
+        "department=$4, email=$5 WHERE id=$1",
+        id,
+        value("--name", 0),
+        value("--surname", 1),
+        value("--dept", 2),
+        value("--email", 3)
+    );
+
+    transaction.commit();
     logger::info("Student update committed.");
     std::cout << "Student updated successfully." << std::endl;
 }
@@ -239,14 +271,39 @@ int main(int argc, char* argv[]) {
 
         std::string command = argv[1];
 
-        if (command == "add" || command == "update") {
+        if (command == "add") {
             Student student = parseStudent(argc, argv);
+            addStudent(connection, student);
 
-            if (command == "add") {
-                addStudent(connection, student);
-            } else {
-                updateStudent(connection, student);
+        } else if (command == "update") {
+            if (argc < 6 || argc % 2 != 0) {
+                throw std::invalid_argument(
+                    "Usage: sis update --id ID --field VALUE");
             }
+
+            std::map<std::string, std::string> options;
+
+            for (int i = 2; i < argc; i += 2) {
+                std::string key = argv[i];
+
+                if (key != "--id" && key != "--name" &&
+                    key != "--surname" && key != "--dept" &&
+                    key != "--email") {
+                    throw std::invalid_argument("Unknown student option.");
+                }
+
+                if (options.count(key)) {
+                    throw std::invalid_argument("Duplicate command-line option.");
+                }
+
+                options[key] = argv[i + 1];
+            }
+
+            if (!options.count("--id")) {
+                throw std::invalid_argument("Student ID is required.");
+            }
+
+            updateStudent(connection, options);
 
         } else if (command == "list") {
             if (argc != 2) {
