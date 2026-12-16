@@ -114,10 +114,10 @@ stream through std::clog.
 
 ## Quick Start
 
-Clone the development branch:
+Clone the main branch:
 
 ```bash
-git clone --branch develop https://github.com/bensuselenpolat/sis-project.git
+git clone --branch main https://github.com/bensuselenpolat/sis-project.git
 cd sis-project
 ```
 
@@ -236,15 +236,35 @@ The workflow performs the following operations:
 
 ## Docker Hub
 
-The application image repository is available on Docker Hub.
+The application image is publicly available on Docker Hub.
 
 [View Docker Hub Repository](https://hub.docker.com/r/bensuselenpolat/sis-project-app)
 
-The application requires a PostgreSQL database connection
+### Supported Platforms
+
+- linux/amd64 (Intel and AMD)
+- linux/arm64 (ARM-based systems and Apple Silicon)
+
+### Available Release Tags
+
+| Tag | Description |
+|---|---|
+| latest | Latest published release |
+| v1.0 | Version 1.0 release |
+
+### Pull the Image
+
+```bash
+docker pull bensuselenpolat/sis-project-app:v1.0
+```
+
+The published image requires a PostgreSQL database connection
 and the appropriate environment variables.
 
-The start script builds the application image locally
+The default start script builds the application image locally
 from the repository source code.
+
+For installation instructions, see [INSTALL.md](INSTALL.md).
 
 ## Development Workflow
 

@@ -425,16 +425,10 @@ permission to publish to the configured repository.
 sudo docker login
 ```
 
-Publish using the default latest tag:
+Publish an image using a separate test tag:
 
 ```bash
-sudo ./scripts/push.sh
-```
-
-Publish using a custom version tag:
-
-```bash
-sudo ./scripts/push.sh v1.0
+sudo ./scripts/push.sh test-v1.0
 ```
 
 The configured Docker Hub repository is:
@@ -442,6 +436,21 @@ The configured Docker Hub repository is:
 ```text
 bensuselenpolat/sis-project-app
 ```
+
+The script accepts an optional image tag and defaults to
+`latest` when no tag is provided.
+
+**Warning:** The push script builds for the local architecture.
+Use a separate test tag to avoid overwriting multi-platform
+release images.
+
+### Multi-Platform Releases
+
+The official `latest` and `v1.0` release images support
+both `linux/amd64` and `linux/arm64`.
+
+Multi-platform releases are built using Docker Buildx
+with a builder configured for both target platforms.
 
 Publishing is intended for the project maintainer.
 It is not required for normal application usage.
