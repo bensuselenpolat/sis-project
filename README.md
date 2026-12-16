@@ -2,139 +2,266 @@
 
 ## Project Overview
 
-This project is developed for the System Programming course at Fenerbahce University.
+This Student Information System was developed as an individual
+term project for the System Programming course at Fenerbahçe University.
 
-The aim is to develop a command-line Student Information System using C++, PostgreSQL, Docker and Bash scripting.
+The application provides a command-line interface for managing student
+records using C++ and PostgreSQL. Docker containers provide the runtime
+environment, while Bash scripts manage the application and database
+lifecycle.
 
-## Planned Features
+## Features
 
-- Add new student records
-- List student records
-- Update student information
-- Delete student records
-- Database transaction management
-- Input validation
-- Error handling and logging
-- Automated container management
-- Unit and integration testing
-- Continuous integration with GitHub Actions
+- Add, list, update and delete student records.
+- Update individual student fields without changing other information.
+- Validate student IDs, email addresses and input fields.
+- Handle duplicate IDs and missing student records.
+- Manage database transactions using libpqxx.
+- Use parameterized SQL queries.
+- Generate timestamped INFO and ERROR logs.
+- Store database records in a persistent Docker volume.
+- Manage containers through Bash scripts.
+- Run automated unit and integration tests.
+- Perform continuous integration through GitHub Actions.
 
 ## Technologies
 
-- C++
-- PostgreSQL
-- libpqxx
-- Docker
-- Bash
-- CMake
-- Git and GitHub
-- GitHub Actions
-- ShellCheck
-- Ubuntu 24.04 LTS
+| Technology | Purpose |
+|---|---|
+| C++17 | Application development |
+| PostgreSQL 19 | Relational database |
+| libpqxx | PostgreSQL connectivity |
+| Docker | Containerization |
+| Bash | System management |
+| CMake | Build configuration |
+| CTest | Automated testing |
+| ShellCheck | Shell script analysis |
+| Git and GitHub | Version control |
+| GitHub Actions | Continuous integration |
+| Ubuntu 24.04 LTS | Development and build environment |
 
-## Planned Project Structure
+## Project Structure
 
-- src/ - C++ source files
-- include/ - Header files
-- tests/ - Unit and integration tests
-- scripts/ - Bash scripts
-- Dockerfile - Application container configuration
-- CMakeLists.txt - Build configuration
-- .env.example - Example environment configuration
-- .dockerignore - Docker build exclusions
-- README.md - Project overview
-- INSTALL.md - Installation guide
-- MANUAL.md - User manual
+| File or Directory | Description |
+|---|---|
+| src/main.cpp | CLI commands and database operations |
+| include/validation.hpp | Input validation functions |
+| include/logger.hpp | Timestamped logging functions |
+| scripts/start.sh | Build and start the system |
+| scripts/stop.sh | Stop containers and preserve database data |
+| scripts/status.sh | Display system status |
+| scripts/reset.sh | Reset the database after confirmation |
+| scripts/push.sh | Build and publish the Docker image |
+| tests/test_validation.cpp | Unit tests |
+| tests/test_integration.sh | Integration tests |
+| .github/workflows/ci.yml | GitHub Actions workflow |
+| Dockerfile | Application image configuration |
+| CMakeLists.txt | Build and test configuration |
+| .env.example | Example database configuration |
+| .dockerignore | Docker build exclusions |
+| .gitignore | Git exclusions |
+| INSTALL.md | Installation guide |
+| MANUAL.md | User manual |
+| LICENSE | Project license |
 
-## Docker Architecture
+## System Architecture
 
-The system uses two Docker containers:
+The system uses two Docker containers connected through a
+user-defined bridge network.
 
-- sis-postgres: PostgreSQL database container.
-- sis-app: C++ application container.
+| Component | Name |
+|---|---|
+| Application container | sis-app |
+| Database container | sis-postgres |
+| Docker network | sis-network |
+| Persistent volume | sis-pgdata |
+| Application image | sis-project-app:latest |
+| Database image | postgres:19 |
 
-Both containers use the sis-network bridge network.
+The application communicates with PostgreSQL through libpqxx
+using the container hostname and port 5432.
 
-Database data is stored in the sis-pgdata persistent volume.
+Database records are preserved when the system is stopped.
+Docker Compose is not required.
 
-Docker Compose is not used.
+## Database Design
 
-## Docker Hub
+The application automatically creates the students table
+if it does not already exist.
 
-The initial application image is publicly available on Docker Hub:
+| Column | Data Type | Constraint |
+|---|---|---|
+| id | VARCHAR(20) | Primary Key |
+| name | VARCHAR(100) | NOT NULL |
+| surname | VARCHAR(100) | NOT NULL |
+| department | VARCHAR(150) | NOT NULL |
+| email | VARCHAR(255) | NOT NULL |
 
-https://hub.docker.com/r/bensuselenpolat/sis-project-app
+Student IDs must contain between 1 and 20 digits.
+The application checks text fields and email formats before
+performing database operations.
 
-Pull the image:
+## Transaction Management and Logging
 
-    docker pull bensuselenpolat/sis-project-app:latest
+Database modifications use transactions to maintain data consistency.
 
-Run the initial application:
+During partial updates, the application uses SELECT FOR UPDATE
+to lock the selected record and preserve unchanged fields.
 
-    docker run --rm bensuselenpolat/sis-project-app:latest
+The application reports successful operations and errors using
+UTC timestamps. Log messages are written to the standard error
+stream through std::clog.
 
-The current image supports Linux ARM64. This is the initial development version.
+## Quick Start
 
-## Installation
+Clone the development branch:
 
-Copy the example environment file for a new installation:
+```bash
+git clone --branch develop https://github.com/bensuselenpolat/sis-project.git
+cd sis-project
+```
 
-    cp .env.example .env
+Create the environment configuration:
 
-Set your own database password in the .env file before starting the system.
+```bash
+cp .env.example .env
+chmod 600 .env
+nano .env
+```
 
-Full installation instructions will be provided in INSTALL.md.
+Replace the example password with your own database password
+before starting the system.
 
-## Usage
+Start the application:
 
-Start the system:
-
-    sudo ./scripts/start.sh
+```bash
+sudo ./scripts/start.sh
+```
 
 Check the system status:
 
-    sudo ./scripts/status.sh
+```bash
+sudo ./scripts/status.sh
+```
 
-Stop the system:
+For detailed installation instructions, see [INSTALL.md](INSTALL.md).
 
-    sudo ./scripts/stop.sh
+## Basic Usage
 
-The database volume is preserved when the system is stopped.
+### Add a student
 
-Full usage instructions will be provided in MANUAL.md.
+```bash
+sudo docker exec sis-app /app/build/sis add \
+  --id 10001 \
+  --name John \
+  --surname Smith \
+  --dept "Computer Engineering" \
+  --email john.smith@example.com
+```
+
+### List students
+
+```bash
+sudo docker exec sis-app /app/build/sis list
+```
+
+### Update a student
+
+```bash
+sudo docker exec sis-app /app/build/sis update \
+  --id 10001 \
+  --email john.updated@example.com
+```
+
+### Delete a student
+
+```bash
+sudo docker exec sis-app /app/build/sis delete --id 10001
+```
+
+For detailed command descriptions and examples,
+see [MANUAL.md](MANUAL.md).
+
+## Testing
+
+The project includes 10 validation unit tests and
+10 integration checks.
+
+### Unit Tests
+
+With the application container running, execute:
+
+```bash
+sudo docker exec sis-app ctest \
+  --test-dir /app/build \
+  -R ValidationTest \
+  --output-on-failure
+```
+
+### Integration Tests
+
+Run the integration tests against a test database:
+
+```bash
+bash tests/test_integration.sh
+```
+
+The integration script creates, updates and deletes a test record.
+It uses student ID 987654321 and removes any existing record
+with that ID during cleanup.
+
+### Shell Script Analysis
+
+```bash
+shellcheck scripts/*.sh tests/*.sh
+```
+
+## Continuous Integration
+
+GitHub Actions automatically runs the CI workflow on pushes
+to main, develop and feature branches, as well as pull requests
+targeting main and develop.
+
+The workflow performs the following operations:
+
+1. Check out the repository.
+2. Analyze Bash scripts using ShellCheck.
+3. Prepare a temporary test environment.
+4. Start PostgreSQL and build the application image.
+5. Run unit tests.
+6. Run integration tests.
+7. Clean up test containers and network resources.
+
+[View GitHub Actions](https://github.com/bensuselenpolat/sis-project/actions)
+
+## Docker Hub
+
+The application image repository is available on Docker Hub.
+
+[View Docker Hub Repository](https://hub.docker.com/r/bensuselenpolat/sis-project-app)
+
+The application requires a PostgreSQL database connection
+and the appropriate environment variables.
+
+The start script builds the application image locally
+from the repository source code.
 
 ## Development Workflow
 
-The project uses main, develop and feature branches.
+The project follows a branch-based development workflow.
+
+- main contains the release version after final integration.
+- develop integrates completed features.
+- feature branches contain individual development tasks.
 
 Changes are integrated through pull requests.
-
-## Development Status
-
-### Week 1
-
-- Project initialization
-- Development environment setup
-- Initial C++ application
-- Initial Dockerfile and Bash scripts
-
-### Week 2
-
-- PostgreSQL container configuration
-- Docker network and persistent volume
-- C++ application container integration
-- Environment variable configuration
-- Start, stop and status scripts
-- Error handling and resource cleanup in start.sh
-- Docker network and persistence tests
-- Initial Docker Hub image
-
-The project is currently under development. Database connection through libpqxx, CRUD operations and final testing will be completed in Week 3.
+GitHub Issues, milestones and the SIS Project Board are
+used to track project progress.
 
 ## Author
 
 Bensu Selen Polat
 
-Computer Engineering
+Department of Computer Engineering
 
-Fenerbahce University
+Fenerbahçe University
