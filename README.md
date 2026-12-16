@@ -29,7 +29,7 @@ lifecycle.
 | Technology | Purpose |
 |---|---|
 | C++17 | Application development |
-| PostgreSQL 19 | Relational database |
+| PostgreSQL (tested with 19.0) | Relational database |
 | libpqxx | PostgreSQL connectivity |
 | Docker | Containerization |
 | Bash | System management |
@@ -76,7 +76,7 @@ user-defined bridge network.
 | Docker network | sis-network |
 | Persistent volume | sis-pgdata |
 | Application image | sis-project-app:latest |
-| Database image | postgres:19 |
+| Database image | postgres:latest |
 
 The application communicates with PostgreSQL through libpqxx
 using the container hostname and port 5432.
@@ -200,7 +200,10 @@ sudo docker exec sis-app ctest \
 
 ### Integration Tests
 
-Run the integration tests against a test database:
+**Warning:** The script uses the database connected to the running
+`sis-app` container. It does not create a separate test database.
+It deletes student ID `987654321` before the tests and again on exit.
+Run it only on a disposable test system.
 
 ```bash
 bash tests/test_integration.sh
