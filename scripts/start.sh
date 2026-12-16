@@ -8,7 +8,7 @@ ENV_FILE="$PROJECT_DIR/.env"
 NETWORK_NAME="sis-network"
 VOLUME_NAME="sis-pgdata"
 DB_CONTAINER="sis-postgres"
-DB_IMAGE="postgres:latest"
+DB_IMAGE="postgres:19"
 APP_CONTAINER="sis-app"
 APP_IMAGE="sis-project-app:latest"
 
