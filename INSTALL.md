@@ -65,7 +65,7 @@ sudo apt install -y shellcheck
 Download the source code:
 
 ```bash
-git clone --branch develop https://github.com/bensuselenpolat/sis-project.git
+git clone --branch main https://github.com/bensuselenpolat/sis-project.git
 cd sis-project
 ```
 
