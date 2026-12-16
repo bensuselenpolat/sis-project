@@ -21,7 +21,10 @@ fi
 
 # Request explicit confirmation
 echo "WARNING: All stored student records will be permanently deleted."
-read -r -p "Type RESET to continue: " confirmation
+if ! read -r -p "Type RESET to continue: " confirmation; then
+    echo "Reset cancelled."
+    exit 0
+fi
 
 if [[ "$confirmation" != "RESET" ]]; then
     echo "Reset cancelled."
@@ -36,7 +39,4 @@ if docker volume inspect "$VOLUME_NAME" >/dev/null 2>&1; then
     docker volume rm "$VOLUME_NAME"
 fi
 
-# Restart system with a clean database
-bash "$PROJECT_DIR/scripts/start.sh"
-
-echo "System reset completed successfully."
+echo "Reset complete. System stopped. Run scripts/start.sh to start again."

@@ -406,6 +406,8 @@ Type RESET to continue:
 ```
 
 Enter RESET to confirm or enter NO to cancel.
+After a confirmed reset, the containers, network and volume are removed.
+Run `sudo ./scripts/start.sh` separately to start with an empty database.
 
 Example cancellation output:
 
@@ -437,20 +439,15 @@ The configured Docker Hub repository is:
 bensuselenpolat/sis-project-app
 ```
 
-The script accepts an optional image tag and defaults to
-`latest` when no tag is provided.
-
-**Warning:** The push script builds for the local architecture.
-Use a separate test tag to avoid overwriting multi-platform
-release images.
+An explicit tag is required. The script refuses to overwrite `v1.0`.
+Use a separate tag such as `test-v1.0` for local architecture builds.
 
 ### Multi-Platform Releases
 
-The official `latest` and `v1.0` release images support
-both `linux/amd64` and `linux/arm64`.
-
-Multi-platform releases are built using Docker Buildx
-with a builder configured for both target platforms.
+For `latest` and tags beginning with `v` followed by a digit (except
+the protected `v1.0`), the script uses Docker Buildx to publish both
+`linux/amd64` and `linux/arm64`. Select a builder supporting both
+platforms first. Publishing updates only the specified tag.
 
 Publishing is intended for the project maintainer.
 It is not required for normal application usage.
@@ -471,7 +468,10 @@ sudo docker exec sis-app ctest \
 
 ### Integration Tests
 
-Run the integration test script using a test database:
+**Warning:** The script uses the database connected to the running
+`sis-app` container. It does not create a separate test database.
+It deletes student ID `987654321` before the tests and again on exit.
+Run it only on a disposable test system.
 
 ```bash
 bash tests/test_integration.sh
