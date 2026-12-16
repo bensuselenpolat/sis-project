@@ -218,7 +218,7 @@ No student records found.
 | Application container | sis-app |
 | PostgreSQL container | sis-postgres |
 | Application image | sis-project-app:latest |
-| Database image for new containers | postgres:19 |
+| Database image for new containers | postgres:latest |
 | Network | sis-network |
 | Network driver | bridge |
 | Database volume | sis-pgdata |
@@ -250,7 +250,10 @@ Expected result:
 
 ### Integration Tests
 
-Use a dedicated test database.
+**Warning:** The script uses the database connected to the running
+`sis-app` container. It does not create a separate test database.
+It deletes student ID `987654321` before the tests and again on exit.
+Run it only on a disposable test system.
 
 The integration script deletes any existing student record
 with ID 987654321 before running its checks.
@@ -307,9 +310,17 @@ Entering RESET continues the operation.
 Any other response cancels it.
 
 After confirmation, the script stops the system, removes
-the database volume and starts a new database.
+the database volume and leaves the system stopped.
+Run `sudo ./scripts/start.sh` to initialize a clean database.
 
 ## 13. Troubleshooting
+
+### PostgreSQL version changes
+
+New containers use `postgres:latest` (tested with PostgreSQL 19.0).
+Before pulling an updated image for an existing volume, back up the
+database and check the major version. A major upgrade may require
+data migration. Do not reset a volume to fix an upgrade error.
 
 ### Docker is not available
 
