@@ -1,0 +1,22 @@
+# Environment files
+.env
+.env.*
+
+# Git files
+.git
+.gitignore
+
+# Build files
+build/
+*.o
+*.out
+sis
+
+# Log files
+*.log
+logs/
+
+# IDE and OS files
+.vscode/
+.idea/
+.DS_Store
